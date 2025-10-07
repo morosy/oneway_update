@@ -1,30 +1,68 @@
-const TARGET_URL = 'https://toyota-rentacar.com/wp-content/themes/toyotarentacar/service_item.php';
+const TARGET_DATA_URL = 'https://toyota-rentacar.com/wp-content/themes/toyotarentacar/service_item.php';
+const TARGET_PAGE_URL = 'https://cp.toyota.jp/rentacar/?padid=ag270_fr_top_onewayma';
 
-// --- 初期設定とアラームのセットアップ ---
-chrome.runtime.onInstalled.addListener((details) => {
-    console.log('拡張機能がインストールされました。');
-    startAlarm();
-
-    // 初回インストール時のみ、通知せずに現在のプランを保存
-    if (details.reason === 'install') {
-        console.log('初回セットアップを実行します。');
-        initializePlans();
+// --- ポップアップからのメッセージを待つリスナー ---
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.action === 'startMonitoring') {
+        startMonitoring();
+    } else if (request.action === 'stopMonitoring') {
+        stopMonitoring();
     }
 });
 
+// --- 監視を開始する処理 ---
+function startMonitoring() {
+    console.log('監視を開始します。');
+    
+    // 監視中であることを示すバッジをアイコンに表示
+    chrome.action.setBadgeText({ text: 'ON' });
+    chrome.action.setBadgeBackgroundColor({ color: '#4CAF50' });
+
+    // 監視状態を保存
+    chrome.storage.local.set({ isMonitoring: true });
+
+    // 「片道GO!」のページを新しいタブで開く
+    chrome.tabs.create({ url: TARGET_PAGE_URL });
+    
+    // 5分ごとにチェックするアラームを設定
+    chrome.alarms.create('checkSite', {
+        delayInMinutes: 1,
+        periodInMinutes: 5
+    });
+
+    // 初回のデータ取得と保存（通知はしない）
+    initializePlans();
+}
+
+// --- 監視を停止する処理 ---
+function stopMonitoring() {
+    console.log('監視を停止します。');
+    
+    // バッジを消去
+    chrome.action.setBadgeText({ text: '' });
+
+    // 監視状態を保存
+    chrome.storage.local.set({ isMonitoring: false });
+    
+    // アラームをクリア
+    chrome.alarms.clear('checkSite');
+}
+
+// ブラウザ起動時に、もし前回が監視中だったら自動で再開する
 chrome.runtime.onStartup.addListener(() => {
-    console.log('ブラウザが起動しました。');
-    startAlarm();
+    chrome.storage.local.get(['isMonitoring'], (result) => {
+        if (result.isMonitoring) {
+            console.log('ブラウザ起動時に監視を再開します。');
+            chrome.action.setBadgeText({ text: 'ON' });
+            chrome.action.setBadgeBackgroundColor({ color: '#4CAF50' });
+            chrome.alarms.create('checkSite', {
+                delayInMinutes: 1,
+                periodInMinutes: 1
+            });
+        }
+    });
 });
 
-// 5分ごとに 'checkSite' という名前のアラームを設定
-function startAlarm() {
-    chrome.alarms.create('checkSite', {
-        delayInMinutes: 1, // 起動後1分で開始
-        periodInMinutes: 5 // その後は5分ごと
-    });
-    console.log('5分ごとのチェックアラームを設定しました。');
-}
 
 // アラームが鳴ったらサイトをチェック
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -33,10 +71,9 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     }
 });
 
-// 初回起動時専用: プランを読み込んで保存するだけ
 async function initializePlans() {
     try {
-        const response = await fetch(TARGET_URL);
+        const response = await fetch(TARGET_DATA_URL);
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
         
         const htmlText = await response.text();
@@ -45,17 +82,16 @@ async function initializePlans() {
         const initialPlans = parsePlans(doc);
 
         await chrome.storage.local.set({ previousPlans: initialPlans });
-        console.log(`初期プランとして ${initialPlans.length} 件を保存しました。`);
+        console.log(`基準となるプランとして ${initialPlans.length} 件を保存しました。`);
     } catch (error) {
-        console.error('初期プランの取得に失敗しました:', error);
+        console.error('基準プランの取得に失敗しました:', error);
     }
 }
 
-// --- メインのチェック処理 ---
 async function checkSiteForUpdates() {
     console.log('サイトの更新をチェックします...');
     try {
-        const response = await fetch(TARGET_URL);
+        const response = await fetch(TARGET_DATA_URL);
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
         
         const htmlText = await response.text();
@@ -66,7 +102,6 @@ async function checkSiteForUpdates() {
         const result = await chrome.storage.local.get(['previousPlans']);
         const previousPlans = result.previousPlans;
         
-        // previousPlansが未定義の場合(初回インストール直後など)は何もしない
         if (!previousPlans) {
             console.log('比較対象のプランが見つからないため、現在のプランを保存してスキップします。');
             await chrome.storage.local.set({ previousPlans: currentPlans });
@@ -85,14 +120,12 @@ async function checkSiteForUpdates() {
         }
 
         await chrome.storage.local.set({ previousPlans: currentPlans });
-        chrome.runtime.sendMessage({ action: "updateStatus", count: currentPlans.length }).catch(e => {});
 
     } catch (error) {
         console.error('サイトのチェック中にエラーが発生しました:', error);
     }
 }
 
-// HTMLからプラン情報を解析してオブジェクトの配列を返す
 function parsePlans(doc) {
     const plans = [];
     const items = doc.querySelectorAll('.service-item');
@@ -113,35 +146,23 @@ function parsePlans(doc) {
     return plans;
 }
 
-// 新規プランを見つける
 function findNewPlans(currentPlans, previousPlans) {
     const previousPlanSet = new Set(previousPlans.map(p => JSON.stringify(p)));
     return currentPlans.filter(p => !previousPlanSet.has(JSON.stringify(p)));
 }
 
-// 新規プランを通知
 function notifyNewPlan(plan) {
     const notificationMessage = `出発: ${plan.departureStore}\n` +
-                              `返却: ${plan.arrivalStore}\n` +
-                              `期間: ${plan.period}\n` +
-                              `車種: ${plan.carModel}`;
+                                `返却: ${plan.arrivalStore}\n` +
+                                `期間: ${plan.period}\n` +
+                                `車種: ${plan.carModel}`;
 
     const notificationId = `plan-${Date.now()}-${Math.random()}`;
 
     chrome.notifications.create(notificationId, {
         type: 'basic',
-        iconUrl: 'icon128.png',
         title: '【新規追加】片道GO! プラン情報',
         message: notificationMessage,
         priority: 2
     });
 }
-
-// --- ポップアップからの手動チェック要求に応答 ---
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action === "manualCheck") {
-        checkSiteForUpdates();
-        sendResponse({ status: "ok" });
-        return true;
-    }
-});

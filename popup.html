@@ -1,17 +1,36 @@
 <!DOCTYPE html>
 <html>
-    <head>
-        <meta charset="UTF-8">
-        <style>
-            body { width: 250px; font-family: sans-serif; text-align: center; }
-            p { font-size: 14px; }
-            button { padding: 8px 12px; cursor: pointer; }
-        </style>
-    </head>
-    <body>
-        <h3>片道GO! 更新チェッカー</h3>
-        <p id="status">ステータスを確認中...</p>
-        <button id="checkButton">今すぐチェック</button>
-        <script src="popup.js"></script>
-    </body>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body {
+            width: 200px;
+            font-family: sans-serif;
+            text-align: center;
+            padding: 10px;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        #startButton {
+            background-color: #4CAF50; /* Green */
+            color: white;
+        }
+        #stopButton {
+            background-color: #f44336; /* Red */
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <h3>片道GO! チェッカー</h3>
+    <button id="startButton">監視を開始</button>
+    <button id="stopButton" style="display: none;">監視を停止</button>
+    <script src="popup.js"></script>
+</body>
 </html>

@@ -122,9 +122,9 @@ function findNewPlans(currentPlans, previousPlans) {
 // 新規プランを通知
 function notifyNewPlan(plan) {
     const notificationMessage = `出発: ${plan.departureStore}\n` +
-                                `返却: ${plan.arrivalStore}\n` +
-                                `期間: ${plan.period}\n` +
-                                `車種: ${plan.carModel}`;
+                              `返却: ${plan.arrivalStore}\n` +
+                              `期間: ${plan.period}\n` +
+                              `車種: ${plan.carModel}`;
 
     const notificationId = `plan-${Date.now()}-${Math.random()}`;
 

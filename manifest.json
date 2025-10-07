@@ -1,0 +1,23 @@
+{
+    "manifest_version": 3,
+    "name": "片道GO! 更新チェッカー",
+    "version": "1.0",
+    "description": "トヨタレンタカー「片道GO!」のプラン更新を定期的にチェックして通知します。",
+    "permissions": [
+        "alarms",
+        "notifications",
+        "storage"
+    ],
+    "host_permissions": [
+        "https://toyota-rentacar.com/wp-content/themes/toyotarentacar/service_item.php"
+    ],
+    "background": {
+        "service_worker": "background.js"
+    },
+    "action": {
+        "default_popup": "popup.html"
+    },
+    "icons": {
+        "128": "icon128.png"
+    }
+}

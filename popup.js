@@ -1,22 +1,31 @@
-function updateStatus() {
-    chrome.storage.local.get(['previousPlans'], (result) => {
-        const plans = result.previousPlans || [];
-        document.getElementById('status').textContent = `現在 ${plans.length} 件のプランを監視中です。`;
-    });
-}
-
 document.addEventListener('DOMContentLoaded', () => {
-    updateStatus(); // ポップアップを開いたときにステータスを更新
+    const startButton = document.getElementById('startButton');
+    const stopButton = document.getElementById('stopButton');
 
-    document.getElementById('checkButton').addEventListener('click', () => {
-        document.getElementById('status').textContent = '手動でチェックを実行中...';
-        chrome.runtime.sendMessage({ action: "manualCheck" });
+    // 現在の監視状態をストレージから取得してボタンの表示を切り替える
+    chrome.storage.local.get(['isMonitoring'], (result) => {
+        if (result.isMonitoring) {
+            startButton.style.display = 'none';
+            stopButton.style.display = 'block';
+        } else {
+            startButton.style.display = 'block';
+            stopButton.style.display = 'none';
+        }
     });
-});
 
-// background.jsからのステータス更新メッセージを受け取る
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action === "updateStatus") {
-        document.getElementById('status').textContent = `現在 ${request.count} 件のプランを監視中です。`;
-    }
+    // 「監視を開始」ボタンがクリックされたときの処理
+    startButton.addEventListener('click', () => {
+        chrome.runtime.sendMessage({ action: 'startMonitoring' });
+        startButton.style.display = 'none';
+        stopButton.style.display = 'block';
+        window.close(); // ポップアップを閉じる
+    });
+
+    // 「監視を停止」ボタンがクリックされたときの処理
+    stopButton.addEventListener('click', () => {
+        chrome.runtime.sendMessage({ action: 'stopMonitoring' });
+        stopButton.style.display = 'none';
+        startButton.style.display = 'block';
+        window.close(); // ポップアップを閉じる
+    });
 });
